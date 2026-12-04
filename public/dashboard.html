@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html>
+<head><title>Dashboard - Task Manager</title><link rel="stylesheet" href="style.css"></head>
+<body>
+<div class="box">
+  <div class="topbar">
+    <h1>My Tasks</h1>
+    <button id="logoutBtn" class="small danger">Logout</button>
+  </div>
+  <p id="welcome"></p>
+
+  <!-- Client-side validation: title is required, max 100 characters -->
+  <form id="taskForm">
+    <input id="title" placeholder="Task title" required maxlength="100">
+    <textarea id="description" placeholder="Description (optional)"></textarea>
+    <button id="addBtn" type="submit">Add Task</button>
+  </form>
+  <p id="message" class="error"></p>
+  <ul id="taskList"></ul>
+</div>
+<script>
+  const token = localStorage.getItem('token');
+  if (!token) window.location.href = 'index.html';   // not logged in
+  document.getElementById('welcome').textContent = 'Welcome, ' + localStorage.getItem('name');
+  const msg = document.getElementById('message');
+
+  // Helper to call the API with the login token
+  async function api(method, url, body) {
+    const res = await fetch(url, {
+      method,
+      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
+      body: body ? JSON.stringify(body) : undefined
+    });
+    if (res.status === 401) {            // session invalid -> back to login
+      localStorage.clear();
+      window.location.href = 'index.html';
+      throw new Error('unauthorized');
+    }
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Server error');
+    return data;
+  }
+
+  async function loadTasks() {
+    try {
+      const tasks = await api('GET', '/api/tasks');
+      const list = document.getElementById('taskList');
+      list.innerHTML = '';
+      tasks.forEach(t => {
+        const li = document.createElement('li');
+        li.className = t.status;
+        li.dataset.id = t.id;
+        li.innerHTML = `<b class="title"></b><div class="desc"></div>
+          <button class="small doneBtn">${t.status === 'done' ? 'Undo' : 'Mark Done'}</button>
+          <button class="small editBtn">Edit</button>
+          <button class="small danger deleteBtn">Delete</button>`;
+        li.querySelector('.title').textContent = t.title;
+        li.querySelector('.desc').textContent = t.description;
+        li.querySelector('.doneBtn').onclick = () => update(t.id, { status: t.status === 'done' ? 'pending' : 'done' });
+        li.querySelector('.editBtn').onclick = () => {
+          const newTitle = prompt('New title', t.title);
+          if (newTitle !== null) update(t.id, { title: newTitle });
+        };
+        li.querySelector('.deleteBtn').onclick = () => remove(t.id);
+        list.appendChild(li);
+      });
+    } catch (err) {
+      if (err.message !== 'unauthorized') msg.textContent = 'Could not load tasks. Network error.';
+    }
+  }
+
+  async function update(id, changes) {
+    try { await api('PUT', '/api/tasks/' + id, changes); msg.textContent = ''; loadTasks(); }
+    catch (err) { msg.textContent = err.message; }
+  }
+  async function remove(id) {
+    try { await api('DELETE', '/api/tasks/' + id); loadTasks(); }
+    catch (err) { msg.textContent = err.message; }
+  }
+
+  document.getElementById('taskForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    try {
+      await api('POST', '/api/tasks', {
+        title: document.getElementById('title').value,
+        description: document.getElementById('description').value
+      });
+      e.target.reset();
+      msg.textContent = '';
+      loadTasks();
+    } catch (err) {
+      msg.textContent = err.message === 'Failed to fetch' ? 'Network error. Please try again.' : err.message;
+    }
+  });
+
+  document.getElementById('logoutBtn').onclick = () => {
+    localStorage.clear();
+    window.location.href = 'index.html';
+  };
+
+  loadTasks();
+</script>
+</body>
+</html>

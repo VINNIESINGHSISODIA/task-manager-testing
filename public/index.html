@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html>
+<head><title>Login - Task Manager</title><link rel="stylesheet" href="style.css"></head>
+<body>
+<div class="box">
+  <h1>Login</h1>
+  <form id="loginForm">
+    <input id="email" type="email" placeholder="Email" required>
+    <input id="password" type="password" placeholder="Password" required>
+    <button id="loginBtn" type="submit">Login</button>
+  </form>
+  <p id="message" class="error"></p>
+  <p>New user? <a href="register.html" id="registerLink">Register here</a></p>
+</div>
+<script>
+  document.getElementById('loginForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const msg = document.getElementById('message');
+    try {
+      const res = await fetch('/api/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email: document.getElementById('email').value,
+          password: document.getElementById('password').value
+        })
+      });
+      const data = await res.json();
+      if (!res.ok) { msg.textContent = data.error; return; }
+      localStorage.setItem('token', data.token);      // session data
+      localStorage.setItem('name', data.name);
+      window.location.href = 'dashboard.html';
+    } catch (err) {
+      msg.textContent = 'Network error. Please try again.';
+    }
+  });
+</script>
+</body>
+</html>
