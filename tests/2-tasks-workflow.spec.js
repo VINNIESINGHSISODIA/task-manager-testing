@@ -53,6 +53,7 @@ test.describe('Task workflow', () => {
 
   test('TC11 - Full end-to-end flow: add 2 tasks, complete one, delete one, logout, login again', async ({ page }) => {
     await page.fill('#title', 'Task A'); await page.click('#addBtn');
+    await expect(page.locator('#taskList li')).toHaveCount(1);   // wait for Task A to be saved
     await page.fill('#title', 'Task B'); await page.click('#addBtn');
     await expect(page.locator('#taskList li')).toHaveCount(2);
     await page.locator('li', { hasText: 'Task A' }).locator('.doneBtn').click();
